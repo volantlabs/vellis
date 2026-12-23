@@ -305,12 +305,22 @@ those formal product checks directly. The published BNF is useful for syntax too
 replace the pilot's linking, type, multiplicity, specialization, and other semantic diagnostics.
 KPAR outputs are independently validated model products.
 
+### Artifact sources
+
+Each artifact in `model/config/language.lock.json` is fetched from its omg.org `url`, then from any
+`mirrors`. The PDF mirrors are byte-identical copies in the official `Systems-Modeling/SysML-v2-Release`
+repository, pinned by commit; the checksum decides whether any source is accepted. The four formal
+KPAR libraries are marked `"required": false` because no check reads them (the validator uses the
+libraries bundled with the Java pilot) and no byte-identical mirror is known. If omg.org is
+unreachable, setup warns that they were not verified and continues; a checksum mismatch always
+fails. Do not repoint them at the same-version KPARs in the release repository: their contents differ.
+
 ### Specification reference upgrades
 
 The SysML and KerML PDFs are singular, checksum-pinned sources. Each physical source page is stored
 once as generated Markdown; the embedded PDF outlines provide section hierarchy and page routing
 without duplicating parent and child section text. To upgrade a specification baseline, update its
-URL, checksum, document metadata, expected page count, and expected outline count in
+URL, mirrors, checksum, document metadata, expected page count, and expected outline count in
 `model/config/language.lock.json`; run `just model-setup` and `just model-reference-render`; inspect
 `just model-diff`; then run `just model-reference-check` and the full model gate. Do not preserve a
 second active reference version or repair generated pages manually.
