@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp>=3.4.7,<4",
-    "google-re2==1.1.20251105",
+    "google-re2==1.1.20261208",
 ]
 
 [project.scripts]
