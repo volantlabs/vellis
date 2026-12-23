@@ -13,22 +13,26 @@
       {
         "id": "sysml-systems-library-2.0.0",
         "url": "https://www.omg.org/spec/SysML/20250201/Systems-Library.kpar",
-        "sha256": "df7d8b2c6e08232ca7ce123a63148949c383fcbeaeba8d89c27ceece43793a1f"
+        "sha256": "df7d8b2c6e08232ca7ce123a63148949c383fcbeaeba8d89c27ceece43793a1f",
+        "required": false
       },
       {
         "id": "kerml-semantic-library-1.0.0",
         "url": "https://www.omg.org/spec/KerML/20250201/Semantic-Library.kpar",
-        "sha256": "6d9e311646a557cb08b64313cab6a7931109751b2ac7fbfcefad5c2216a6167b"
+        "sha256": "6d9e311646a557cb08b64313cab6a7931109751b2ac7fbfcefad5c2216a6167b",
+        "required": false
       },
       {
         "id": "kerml-data-type-library-1.0.0",
         "url": "https://www.omg.org/spec/KerML/20250201/Data-Type-Library.kpar",
-        "sha256": "957e4ff5c60f7fc5eedaf0b6d4f776856061c0aa7a424e260eeccb8d6ed7bfbd"
+        "sha256": "957e4ff5c60f7fc5eedaf0b6d4f776856061c0aa7a424e260eeccb8d6ed7bfbd",
+        "required": false
       },
       {
         "id": "kerml-function-library-1.0.0",
         "url": "https://www.omg.org/spec/KerML/20250201/Function-Library.kpar",
-        "sha256": "a8319da3ab1d8ffc0f390ea1aef29d85a00451655c41a9267ce396845c2b1c8d"
+        "sha256": "a8319da3ab1d8ffc0f390ea1aef29d85a00451655c41a9267ce396845c2b1c8d",
+        "required": false
       }
     ]
   },
@@ -43,6 +47,9 @@
       "expected_page_count": 691,
       "expected_outline_count": 991,
       "url": "https://www.omg.org/spec/SysML/2.0/Language/PDF",
+      "mirrors": [
+        "https://raw.githubusercontent.com/Systems-Modeling/SysML-v2-Release/cd99f7ca70b96abb38f09dfd25725e3cf259baa3/doc/2a-OMG_Systems_Modeling_Language.pdf"
+      ],
       "sha256": "46e6c0476a6f1f34f367d57e039d56659bff75e41d2e4b3d37ca4cadea84a83a"
     },
     "kerml_language_pdf": {
@@ -55,6 +62,9 @@
       "expected_page_count": 454,
       "expected_outline_count": 661,
       "url": "https://www.omg.org/spec/KerML/1.0/PDF",
+      "mirrors": [
+        "https://raw.githubusercontent.com/Systems-Modeling/SysML-v2-Release/cd99f7ca70b96abb38f09dfd25725e3cf259baa3/doc/1-Kernel_Modeling_Language.pdf"
+      ],
       "sha256": "3bcc96f989bfa9d05cd28e026df3351b795fe8d494187b87bff3db7d96373697"
     }
   },

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import http.client
 import json
 import re
 import shutil
@@ -3737,6 +3738,31 @@ def handoff(target: str) -> int:
     return 0
 
 
+def _fetch_pinned_artifact(artifact: dict[str, Any], destination: Path) -> tuple[bool, bool]:
+    """Fetch an artifact from its URL or mirrors; return (verified, checksum_mismatch).
+
+    Bytes reach ``destination`` only after matching the pinned checksum, so every source is
+    equally trusted and a bad response never replaces a good cached copy.
+    """
+    expected = str(artifact["sha256"])
+    if destination.exists() and hashlib.sha256(destination.read_bytes()).hexdigest() == expected:
+        return True, False
+    mismatch = False
+    for url in (str(artifact["url"]), *map(str, artifact.get("mirrors", []))):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310
+                content = response.read()
+        except (OSError, http.client.HTTPException) as error:
+            print(f"Could not fetch {url}: {error}", file=sys.stderr)
+            continue
+        if hashlib.sha256(content).hexdigest() == expected:
+            destination.write_bytes(content)
+            return True, False
+        print(f"Checksum mismatch for {url}", file=sys.stderr)
+        mismatch = True
+    return False, mismatch
+
+
 def setup_status() -> int:
     lock = _read_json(LANGUAGE_LOCK_PATH)
     language = lock.get("language", {})
@@ -3758,21 +3784,19 @@ def setup_status() -> int:
     cache = FORMAL_CACHE_ROOT
     cache.mkdir(parents=True, exist_ok=True)
     for artifact_id, artifact in artifacts:
-        url = str(artifact["url"])
-        expected = str(artifact["sha256"])
-        suffix = ".kpar" if url.endswith(".kpar") else ".pdf"
+        suffix = ".kpar" if str(artifact["url"]).endswith(".kpar") else ".pdf"
         destination = cache / f"{artifact_id}{suffix}"
-        if (
-            not destination.exists()
-            or hashlib.sha256(destination.read_bytes()).hexdigest() != expected
-        ):
-            with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310
-                destination.write_bytes(response.read())
-        actual = hashlib.sha256(destination.read_bytes()).hexdigest()
-        if actual != expected:
-            print(f"Checksum mismatch for {artifact_id}", file=sys.stderr)
+        verified, mismatch = _fetch_pinned_artifact(artifact, destination)
+        if verified:
+            print(f"Pinned artifact verified: {artifact_id}")
+        elif mismatch or artifact.get("required", True):
+            print(f"Pinned artifact could not be verified: {artifact_id}", file=sys.stderr)
             return 1
-        print(f"Pinned artifact verified: {artifact_id}")
+        else:
+            print(
+                f"WARNING: optional artifact unavailable, NOT verified: {artifact_id}",
+                file=sys.stderr,
+            )
 
     validator = lock.get("validator", {})
     command = validator.get("command") if isinstance(validator, dict) else None
