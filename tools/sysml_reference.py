@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader, PdfWriter
+from pypdf.generic import ContentStream, FloatObject
 
 try:
     from .model_layout import (
@@ -29,7 +30,7 @@ except ImportError:  # pragma: no cover - direct script execution
         SPECIFICATION_REFERENCE_ROOT,
     )
 
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 SECTION_NUMBER = re.compile(r"^(?P<number>(?:\d+|[A-Z])(?:\.\d+)*)\s+")
 SEARCH_WORD = re.compile(r"[a-z0-9]+")
 SEARCH_STOP_WORDS = {
@@ -448,6 +449,47 @@ def _index_markdown(
     return "\n".join(lines)
 
 
+_TEXT_STATE_DEFAULTS = {b"Tc": 0.0, b"Tw": 0.0, b"Tz": 100.0, b"Ts": 0.0}
+
+
+def _restore_text_state(page: PageObject) -> None:
+    """Spell out the text state that each ``Q`` operator restores.
+
+    pypdf's layout mode restores the font on ``Q`` but not character spacing and the other
+    parameters here, so spacing set inside a diagram label leaks into later paragraphs and hides
+    word gaps. Repeating the restored values does not change the page's meaning.
+    """
+    content = page.get_contents()
+    if not isinstance(content, ContentStream):
+        return
+    state = dict(_TEXT_STATE_DEFAULTS)
+    saved: list[dict[bytes, float]] = []
+    operations: list[tuple[Any, bytes]] = []
+    for operands, operator in content.operations:
+        operations.append((operands, operator))
+        if operator == b"q":
+            saved.append(dict(state))
+        elif operator == b"Q" and saved:
+            restored = saved.pop()
+            operations.extend(
+                ([FloatObject(value)], name)
+                for name, value in restored.items()
+                if state[name] != value
+            )
+            state = restored
+        elif operator in state:
+            state[operator] = float(operands[0])
+    if len(operations) != len(content.operations):
+        content.operations = operations
+        page.replace_contents(content)
+
+
+def _extract_layout_text(page: PageObject) -> str:
+    """Extract layout text from a page that belongs to a ``PdfWriter``."""
+    _restore_text_state(page)
+    return page.extract_text(extraction_mode="layout") or ""
+
+
 def _write_specification(specification: Specification, output_root: Path) -> dict[str, Any]:
     _verify_source(specification)
     reader = PdfReader(specification.source_pdf)
@@ -476,16 +518,14 @@ def _write_specification(specification: Specification, output_root: Path) -> dic
     warning_logger.addHandler(warning_collector)
     warning_logger.propagate = False
     try:
-        for physical_page, page in enumerate(reader.pages, start=1):
+        for physical_page, page in enumerate(PdfWriter(clone_from=reader).pages, start=1):
             warning_collector.messages.clear()
             starts = [
                 str(entry["title"])
                 for entry in entries
                 if entry["physical_page_start"] == physical_page
             ]
-            text = _normalize_text(
-                page.extract_text(extraction_mode="layout") or "", specification
-            )
+            text = _normalize_text(_extract_layout_text(page), specification)
             warnings = list(warning_collector.messages)
             if warnings:
                 extraction_warning_pages[str(physical_page)] = warnings

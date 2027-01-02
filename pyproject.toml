@@ -65,7 +65,7 @@ dev = [
     "basedpyright>=1.39.10",
     "jupyter-client>=8.6,<9",
     "mcp>=1.28.1,<2",
-    "pypdf==6.15.0", # pinned: layout-mode extraction regression, see py-pdf/pypdf#4067
+    "pypdf==7.4.2", # exact: the committed reference corpus must regenerate byte-for-byte
     "pytest>=8.0",
     "pyyaml>=6.0.3",
     "ruff>=0.16.3",

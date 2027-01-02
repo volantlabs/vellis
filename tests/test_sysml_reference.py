@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ContentStream
 
 from tools import model_layout, sysml_reference
 
@@ -22,9 +23,9 @@ def test_outline_flattening_preserves_hierarchy_and_page_ranges(tmp_path: Path) 
     writer = PdfWriter()
     for _ in range(3):
         writer.add_blank_page(width=612, height=792)
-    first = writer.add_outline_item("1 First", 0)
-    writer.add_outline_item("1.1 Child", 1, parent=first)
-    writer.add_outline_item("2 Second", 2)
+    first = writer.add_outline_item(title="1 First", page_number=0)
+    writer.add_outline_item(title="1.1 Child", page_number=1, parent=first)
+    writer.add_outline_item(title="2 Second", page_number=2)
     with pdf.open("wb") as stream:
         writer.write(stream)
 
@@ -177,21 +178,49 @@ def test_reference_extraction_preserves_representative_language_and_examples() -
 
 
 def test_layout_extraction_preserves_searchable_word_boundaries() -> None:
-    # Guards the pypdf==6.15.0 pin in pyproject.toml: newer pypdf's layout-mode
-    # synthetic-space detection merges/splits word boundaries (py-pdf/pypdf#4067,
-    # open as of 2026-09). Re-run this against a candidate bump before unpinning.
+    # This page needs _restore_text_state: without it, newer pypdf merges these words.
     sysml = sysml_reference._load_specifications()[0]
-    page = PdfReader(sysml.source_pdf).pages[669]
+    page = PdfWriter(clone_from=sysml.source_pdf).pages[669]
 
-    text = sysml_reference._normalize_text(
-        page.extract_text(extraction_mode="layout") or "",
-        sysml,
-    )
+    text = sysml_reference._normalize_text(sysml_reference._extract_layout_text(page), sysml)
 
     assert re.search(
         r"The\s+fuel\s+contains\s+an\s+attribute\s+called\s+fuelMass\.",
         text,
     )
+
+
+def test_restore_text_state_repeats_values_restored_by_graphics_state() -> None:
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=200, height=200)
+    content = ContentStream(None, writer)
+    content.set_data(b"1 Tc q 5 Tc 50 Tz q 7 Tc Q Q q 1 Tc Q")
+    page.replace_contents(content)
+
+    sysml_reference._restore_text_state(page)
+
+    restored = page.get_contents()
+    assert isinstance(restored, ContentStream)
+    actual = [
+        (operator.decode(), *(float(value) for value in operands))
+        for operands, operator in restored.operations
+    ]
+    assert actual == [
+        ("Tc", 1),
+        ("q",),
+        ("Tc", 5),
+        ("Tz", 50),
+        ("q",),
+        ("Tc", 7),
+        ("Q",),
+        ("Tc", 5),
+        ("Q",),
+        ("Tc", 1),
+        ("Tz", 100),
+        ("q",),
+        ("Tc", 1),
+        ("Q",),
+    ]
 
 
 def test_page_metadata_reports_boundary_context_and_every_starting_section() -> None:
